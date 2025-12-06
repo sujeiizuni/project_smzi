@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Memorama Educativo Interactivo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* ===== Estilos Base ===== */
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #6C3483; /* Fondo morado elegante */
+}
+
+.container {
+    width: 95%;
+    max-width: 1000px;
+    background: rgba(255,255,255,0.95);
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 0 40px rgba(0,0,0,0.35);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+
+h1 {
+    margin: 0;
+    font-size: 2.2em;
+    color: #333;
+}
+
+p {
+    font-size: 1em;
+    color: #555;
+    margin-top: 5px;
+}
+
+/* ===== Tablero ===== */
+#board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(142,68,173,0.15);
+    justify-items: center;
+}
+
+/* ===== Cartas ===== */
+.card {
+    perspective: 1000px;
+    cursor: pointer;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    width: 100px;
+}
+.card:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 15px rgba(0,0,0,0.35);
+}
+
+.inner {
+    position: relative;
+    width: 100%;
+    height: 140px;
+    text-align: center;
+    transition: transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    transform-style: preserve-3d;
+    border-radius: 8px;
+}
+
+.flipped .inner {
+    transform: rotateY(180deg);
+}
+
+.front, .back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    backface-visibility: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 14px;
+    padding: 6px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+    transition: all 0.3s ease;
+}
+
+.front {
+    background: #884EA0;
+    color: #fff;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.back {
+    background: #fff;
+    color: #000;
+    transform: rotateY(180deg);
+    border: 2px solid #aaa;
+}
+
+/* ===== Mensajes y estadísticas ===== */
+#message {
+    margin-top: 15px;
+    min-height: 24px;
+    font-weight: bold;
+    color: #222;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}
+
+#message.show {
+    opacity: 1;
+}
+
+#stats {
+    margin-top: 10px;
+    font-size: 0.9em;
+    color: #444;
+}
+
+/* ===== Botón reiniciar ===== */
+#resetBtn {
+    margin-top: 20px;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #333;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+#resetBtn:hover {
+    background: #555;
+}
+
+/* ===== Animaciones ===== */
+@keyframes bounce {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+}
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>Memorama</h1>
+    <p>Haz clic en las cartas y encuentra las parejas para aprender.</p>
+
+    <div id="board"></div>
+    <div id="message"></div>
+    <div id="stats"></div>
+    <button id="resetBtn" onclick="setupGame()">Reiniciar</button>
+</div>
+
+<script>
+/* ===== Datos del juego ===== */
+const pairs = [
+    {name: "Función lineal", image: `<svg viewBox="0 0 200 120"><line x1="20" y1="100" x2="180" y2="20" stroke="#FF5733" stroke-width="4"/></svg>`, info: "Una función lineal tiene la forma y = mx + b, su gráfica es una línea recta."},
+    {name: "Función cuadrática", image: `<svg viewBox="0 0 200 120"><path d="M20 100 Q100 10 180 100" stroke="#33A1FF" fill="none" stroke-width="4"/></svg>`, info: "Una función cuadrática tiene forma de parábola: y = ax² + bx + c."},
+    {name: "Función senoidal", image: `<svg viewBox="0 0 240 120"><path d="M0 60 Q30 10 60 60 T120 60 T180 60 T240 60" stroke="#28B463" fill="none" stroke-width="4"/></svg>`, info: "Una función senoidal representa ondas: y = sin(x)."},
+    {name: "Función exponencial", image: `<svg viewBox="0 0 200 120"><path d="M20 100 Q100 80 180 20" stroke="#F1C40F" fill="none" stroke-width="4"/></svg>`, info: "Una función exponencial crece rápido: y = a^x."},
+    {name: "Función logarítmica", image: `<svg viewBox="0 0 200 120"><path d="M20 100 Q100 30 180 80" stroke="#9B59B6" fill="none" stroke-width="4"/></svg>`, info: "La función logarítmica es el inverso de la exponencial: y = log(x)."},
+    {name: "Función cúbica", image: `<svg viewBox="0 0 200 120"><path d="M20 100 C80 20 120 180 180 20" stroke="#E67E22" fill="none" stroke-width="4"/></svg>`, info: "Una función cúbica tiene forma de S: y = ax³ + bx² + cx + d."},
+    {name: "Función raíz cuadrada", image: `<svg viewBox="0 0 200 120"><path d="M20 100 Q60 20 180 60" stroke="#1ABC9C" fill="none" stroke-width="4"/></svg>`, info: "La función raíz cuadrada crece lentamente al inicio: y = √x."}
+];
+
+let deck = [];
+let flippedCards = [];
+let lock = false;
+let moves = 0;
+let matches = 0;
+
+const message = document.getElementById("message");
+const stats = document.getElementById("stats");
+
+/* ===== Inicializar juego ===== */
+function setupGame() {
+    const board = document.getElementById("board");
+    board.innerHTML = "";
+    message.textContent = "";
+    stats.textContent = "";
+
+    deck = [];
+    pairs.forEach(p => {
+        deck.push({ type: "img", content: p.image, name: p.name, info: p.info });
+        deck.push({ type: "txt", content: p.name, name: p.name, info: p.info });
+    });
+
+    deck.sort(() => Math.random() - 0.5);
+
+    deck.forEach((card, idx) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.dataset.index = idx;
+
+        // Tamaño aleatorio para efecto asimétrico
+        let size = 100 + Math.floor(Math.random()*20); 
+        div.style.width = size + "px";
+
+        div.innerHTML = `
+            <div class="inner">
+                <div class="front">?</div>
+                <div class="back">${card.type === "img" ? card.content : `<span style="color:#000;font-weight:bold;">${card.content}</span>`}</div>
+            </div>
+        `;
+        div.onclick = () => flipCard(div);
+        board.appendChild(div);
+    });
+
+    flippedCards = [];
+    lock = false;
+    moves = 0;
+    matches = 0;
+    updateStats();
+}
+
+/* ===== Funciones de juego ===== */
+function flipCard(card) {
+    if (lock || card.classList.contains("flipped")) return;
+    card.classList.add("flipped");
+    flippedCards.push(card);
+
+    if (flippedCards.length === 2) checkMatch();
+}
+
+function checkMatch() {
+    lock = true;
+    const [c1, c2] = flippedCards;
+    const i1 = deck[c1.dataset.index];
+    const i2 = deck[c2.dataset.index];
+
+    moves++;
+    updateStats();
+
+    if (i1.name === i2.name && i1.type !== i2.type) {
+        matches++;
+        [c1, c2].forEach(c => c.querySelector(".inner").style.animation = "bounce 0.5s");
+        showMessage(i1.info);
+        flippedCards = [];
+        lock = false;
+
+        // Retroalimentación al ganar todo
+        if (matches === pairs.length) {
+            setTimeout(() => {
+                showMessage(`¡Felicidades! Encontraste todas las parejas en ${moves} movimientos.`);
+            }, 500);
+        }
+
+    } else {
+        setTimeout(() => {
+            flippedCards.forEach(c => c.classList.remove("flipped"));
+            flippedCards = [];
+            lock = false;
+        }, 1000);
+    }
+}
+
+/* ===== UI ===== */
+function showMessage(text) {
+    message.textContent = text;
+    message.classList.add("show");
+    setTimeout(() => { message.classList.remove("show"); }, 2500);
+}
+
+function updateStats() {
+    stats.textContent = `Movimientos: ${moves} | Parejas encontradas: ${matches} / ${pairs.length}`;
+}
+
+/* ===== Ejecutar juego ===== */
+setupGame();
+</script>
+</body>
+</html>
